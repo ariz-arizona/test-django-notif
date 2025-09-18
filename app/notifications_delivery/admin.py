@@ -64,7 +64,7 @@ class ChannelConfigAdmin(admin.ModelAdmin):
         ),
     )
 
-    ordering = ["channel", "name"]
+    ordering = ["channel", "is_active"]
 
 
 @admin.register(UserNotificationChannel)

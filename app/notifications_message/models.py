@@ -21,6 +21,7 @@ class MessageTemplate(models.Model):
     channel_type = models.CharField(
         _('Тип канала'),
         max_length=20,
+        blank=True,
         choices=NotificationChannel.ChannelType.choices,
         help_text=_('Для какого канала предназначен шаблон.')
     )
@@ -108,6 +109,7 @@ class Message(models.Model):
         _('Контекст'),
         default=dict,
         blank=True,
+        null=True,
         help_text=_('Данные для рендеринга шаблона, например: {"code": "123456", "name": "Алексей"}')
     )
 
