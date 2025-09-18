@@ -7,6 +7,8 @@ from .models import (
     ChannelConfig,
     UserNotificationChannel,
     DeliveryAttempt,
+    DeliveryStrategy,
+    DeliveryStep
 )
 
 
@@ -132,3 +134,17 @@ class DeliveryAttemptAdmin(admin.ModelAdmin):
         )
 
     status_badge.short_description = "Статус"
+
+class DeliveryStepInline(admin.TabularInline):
+    model = DeliveryStep
+    extra = 1
+    ordering = ['order']
+
+
+@admin.register(DeliveryStrategy)
+class DeliveryStrategyAdmin(admin.ModelAdmin):
+    list_display = ['name', 'is_default', 'created_at']
+    list_filter = ['is_default']
+    search_fields = ['name']
+    inlines = [DeliveryStepInline]
+    readonly_fields = ['created_at', 'updated_at']

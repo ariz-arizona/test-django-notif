@@ -82,6 +82,16 @@ class Message(models.Model):
         help_text=_('Если указан — subject и body генерируются из шаблона + context.')
     )
 
+    delivery_strategy = models.ForeignKey(
+        'notifications_delivery.DeliveryStrategy',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        verbose_name=_('Стратегия доставки'),
+        help_text=_('Определяет порядок и количество попыток для каналов. Если не указано — используется стратегия по умолчанию.')
+    )
+
+
     subject = models.CharField(
         _('Тема'),
         max_length=255,

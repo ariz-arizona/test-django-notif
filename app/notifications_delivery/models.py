@@ -242,3 +242,92 @@ class DeliveryAttempt(models.Model):
 
     def __str__(self):
         return f"Попытка #{self.id} для {self.message} через {self.user_channel.channel.name}"
+
+
+class DeliveryStrategy(models.Model):
+    """
+    Стратегия доставки: определяет порядок и количество попыток для каждого типа канала.
+    Например: "Срочные уведомления", "Маркетинговые рассылки".
+    """
+
+    name = models.CharField(
+        _("Название стратегии"),
+        max_length=100,
+        unique=True,
+        help_text=_('Например: "По умолчанию", "Срочные", "Маркетинг"'),
+    )
+
+    description = models.TextField(
+        _("Описание"), blank=True, help_text=_("Для чего используется эта стратегия.")
+    )
+
+    is_default = models.BooleanField(
+        _("Стратегия по умолчанию"),
+        default=False,
+        help_text=_(
+            "Будет использоваться, если у сообщения не указана конкретная стратегия."
+        ),
+    )
+
+    created_at = models.DateTimeField(_("Создана"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Обновлена"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("Стратегия доставки")
+        verbose_name_plural = _("Стратегии доставки")
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=models.Q(is_default=True),
+                name="unique_default_delivery_strategy",
+                violation_error_message=_(
+                    "Может существовать только одна стратегия по умолчанию. "
+                    "Сначала отключите текущую стратегию по умолчанию."
+                ),
+            )
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class DeliveryStep(models.Model):
+    """
+    Шаг в стратегии доставки: какой канал и сколько попыток.
+    Порядок определяется полем `order`.
+    """
+
+    strategy = models.ForeignKey(
+        DeliveryStrategy,
+        on_delete=models.CASCADE,
+        related_name="steps",
+        verbose_name=_("Стратегия"),
+    )
+
+    channel = models.ForeignKey(
+        NotificationChannel, on_delete=models.CASCADE, verbose_name=_("Канал")
+    )
+
+    max_attempts = models.PositiveSmallIntegerField(
+        _("Максимум попыток"),
+        default=1,
+        help_text=_(
+            "Сколько раз пытаться отправить через этот канал, прежде чем перейти к следующему."
+        ),
+    )
+
+    order = models.PositiveSmallIntegerField(
+        _("Порядок"),
+        default=0,
+        help_text=_("Чем меньше число — тем раньше используется."),
+    )
+
+    class Meta:
+        verbose_name = _("Шаг доставки")
+        verbose_name_plural = _("Шаги доставки")
+        ordering = ["strategy", "order"]
+        unique_together = ["strategy", "channel"]  # Один канал — один шаг в стратегии
+
+    def __str__(self):
+        return f"{self.channel.name} (x{self.max_attempts}) — шаг {self.order}"
