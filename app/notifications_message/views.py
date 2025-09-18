@@ -30,7 +30,9 @@ class MessageCreateView(APIView):
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        context = serializer.validated_data.get("context")
+        context = serializer.validated_data.get("context", {})
+        if context is None:
+            context = {}
         if "username" not in context:
             user_id = request.data.get("user_id")
             try:
