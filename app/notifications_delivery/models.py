@@ -2,6 +2,7 @@ from django.db import models
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
+
 class NotificationChannel(models.Model):
     """
     Типы каналов уведомлений: email, sms, telegram и т.д.
@@ -9,42 +10,46 @@ class NotificationChannel(models.Model):
     """
 
     class ChannelType(models.TextChoices):
-        EMAIL = 'email', _('Email')
-        SMS = 'sms', _('SMS')
-        TELEGRAM = 'telegram', _('Telegram')
+        EMAIL = "email", _("Email")
+        SMS = "sms", _("SMS")
+        TELEGRAM = "telegram", _("Telegram")
 
     type = models.CharField(
-        _('Тип канала'),
+        _("Тип канала"),
         max_length=20,
         choices=ChannelType.choices,
         unique=True,
-        help_text=_('Уникальный системный идентификатор канала, например: "email", "sms".')
+        help_text=_(
+            'Уникальный системный идентификатор канала, например: "email", "sms".'
+        ),
     )
 
     name = models.CharField(
-        _('Название канала'),
+        _("Название канала"),
         max_length=100,
-        help_text=_('Человекочитаемое название, например: "Электронная почта".')
+        help_text=_('Человекочитаемое название, например: "Электронная почта".'),
     )
 
     is_active = models.BooleanField(
-        _('Активен'),
+        _("Активен"),
         default=True,
-        help_text=_('Если выключено — канал нельзя использовать даже если у пользователя он активен.')
+        help_text=_(
+            "Если выключено — канал нельзя использовать даже если у пользователя он активен."
+        ),
     )
 
-    created_at = models.DateTimeField(_('Создан'), auto_now_add=True)
-    updated_at = models.DateTimeField(_('Обновлён'), auto_now=True)
+    created_at = models.DateTimeField(_("Создан"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Обновлён"), auto_now=True)
 
     class Meta:
-        verbose_name = _('Канал уведомлений')
-        verbose_name_plural = _('Каналы уведомлений')
-        ordering = ['type']
+        verbose_name = _("Канал уведомлений")
+        verbose_name_plural = _("Каналы уведомлений")
+        ordering = ["type"]
 
     def __str__(self):
-        return f'{self.name} ({self.type})'
-    
-    
+        return f"{self.name} ({self.type})"
+
+
 class ChannelConfig(models.Model):
     """
     Конфигурация подключения к внешнему провайдеру для конкретного типа канала.
@@ -54,58 +59,63 @@ class ChannelConfig(models.Model):
     channel = models.ForeignKey(
         NotificationChannel,
         on_delete=models.CASCADE,
-        verbose_name=_('Канал'),
-        related_name='configs',
-        help_text=_('Тип канала, для которого применяется эта конфигурация.')
+        verbose_name=_("Канал"),
+        related_name="configs",
+        help_text=_("Тип канала, для которого применяется эта конфигурация."),
     )
 
     name = models.CharField(
-        _('Название конфигурации'),
+        _("Название конфигурации"),
         max_length=100,
-        help_text=_('Например: "SendGrid Production", "Twilio Fallback", "Мой Telegram-бот"')
+        help_text=_(
+            'Например: "SendGrid Production", "Twilio Fallback", "Мой Telegram-бот"'
+        ),
     )
 
     config = models.JSONField(
-        _('Конфигурация'),
+        _("Конфигурация"),
         default=dict,
         help_text=_(
-            'JSON-объект с настройками для провайдера. Например: '
+            "JSON-объект с настройками для провайдера. Например: "
             '{"api_key": "sk-...", "from_email": "noreply@example.com"} '
             'или {"bot_token": "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"}'
-        )
+        ),
     )
 
     is_active = models.BooleanField(
-        _('Активен'),
+        _("Активен"),
         default=True,
-        help_text=_('Только один активный конфиг разрешён на тип канала. Используется для отправки.')
+        help_text=_(
+            "Только один активный конфиг разрешён на тип канала. Используется для отправки."
+        ),
     )
 
-    created_at = models.DateTimeField(_('Создан'), auto_now_add=True)
-    updated_at = models.DateTimeField(_('Обновлён'), auto_now=True)
+    created_at = models.DateTimeField(_("Создан"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Обновлён"), auto_now=True)
 
     class Meta:
-        verbose_name = _('Конфигурация канала')
-        verbose_name_plural = _('Конфигурации каналов')
-        ordering = ['channel', 'name']
+        verbose_name = _("Конфигурация канала")
+        verbose_name_plural = _("Конфигурации каналов")
+        ordering = ["channel", "name"]
 
         # 🔥 Главное ограничение: только один is_active=True на channel
         constraints = [
             models.UniqueConstraint(
-                fields=['channel'],
+                fields=["channel"],
                 condition=models.Q(is_active=True),
-                name='unique_active_config_per_channel',
+                name="unique_active_config_per_channel",
                 violation_error_message=_(
-                    'Для этого типа канала уже есть активная конфигурация. '
-                    'Сначала деактивируйте её, если хотите активировать другую.'
-                )
+                    "Для этого типа канала уже есть активная конфигурация. "
+                    "Сначала деактивируйте её, если хотите активировать другую."
+                ),
             )
         ]
 
     def __str__(self):
-        status = '✓ Активен' if self.is_active else '✗ Неактивен'
-        return f'{self.name} ({self.channel.name}) — {status}'
-    
+        status = "✓ Активен" if self.is_active else "✗ Неактивен"
+        return f"{self.name} ({self.channel.name}) — {status}"
+
+
 class UserNotificationChannel(models.Model):
     """
     Конкретный способ получения уведомлений для пользователя.
@@ -115,115 +125,120 @@ class UserNotificationChannel(models.Model):
     user = models.ForeignKey(
         get_user_model(),
         on_delete=models.CASCADE,
-        verbose_name=_('Пользователь'),
-        related_name='notification_channels'
+        verbose_name=_("Пользователь"),
+        related_name="notification_channels",
     )
 
     channel = models.ForeignKey(
         NotificationChannel,
         on_delete=models.CASCADE,
-        verbose_name=_('Тип канала'),
-        related_name='user_channels'
+        verbose_name=_("Тип канала"),
+        related_name="user_channels",
     )
 
     is_active = models.BooleanField(
-        _('Активен'),
+        _("Активен"),
         default=True,
-        help_text=_('Можно ли использовать этот канал для отправки уведомлений этому пользователю.')
+        help_text=_(
+            "Можно ли использовать этот канал для отправки уведомлений этому пользователю."
+        ),
     )
 
     recipient = models.CharField(
-        _('Получатель'),
+        _("Получатель"),
         max_length=255,
         help_text=_(
-            'Адрес доставки: email, телефон (+79991234567), telegram_id (123456789) — зависит от типа канала.'
-        )
+            "Адрес доставки: email, телефон (+79991234567), telegram_id (123456789) — зависит от типа канала."
+        ),
     )
 
-    created_at = models.DateTimeField(_('Создан'), auto_now_add=True)
-    updated_at = models.DateTimeField(_('Обновлён'), auto_now=True)
+    created_at = models.DateTimeField(_("Создан"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Обновлён"), auto_now=True)
 
     class Meta:
-        verbose_name = _('Канал пользователя')
-        verbose_name_plural = _('Каналы пользователей')
-        ordering = ['user', 'channel']
+        verbose_name = _("Канал пользователя")
+        verbose_name_plural = _("Каналы пользователей")
+        ordering = ["user", "channel"]
 
         # 🔥 Ограничение: только один активный канал на тип для пользователя
         constraints = [
             models.UniqueConstraint(
-                fields=['user', 'channel'],
+                fields=["user", "channel"],
                 condition=models.Q(is_active=True),
-                name='unique_active_user_channel',
+                name="unique_active_user_channel",
                 violation_error_message=_(
-                    'У пользователя уже есть активный канал этого типа. '
-                    'Сначала деактивируйте его, если хотите добавить новый.'
-                )
+                    "У пользователя уже есть активный канал этого типа. "
+                    "Сначала деактивируйте его, если хотите добавить новый."
+                ),
             )
         ]
 
     def __str__(self):
-        status = '✓' if self.is_active else '✗'
-        return f'{self.user} — {self.channel.name}: {self.recipient} {status}'
-    
+        status = "✓" if self.is_active else "✗"
+        return f"{self.user} — {self.channel.name}: {self.recipient} {status}"
+
+
 class DeliveryAttempt(models.Model):
     """
     Попытка доставить сообщение через конкретный канал пользователя.
     """
 
     class Status(models.TextChoices):
-        PENDING = 'pending', _('В ожидании')
-        SUCCESS = 'success', _('Успешно')
-        FAILED = 'failed', _('Ошибка')
+        PENDING = "pending", _("В ожидании")
+        SUCCESS = "success", _("Успешно")
+        FAILED = "failed", _("Ошибка")
 
     message = models.ForeignKey(
-        'notifications_message.Message',
+        "notifications_message.Message",
         on_delete=models.CASCADE,
-        related_name='delivery_attempts',
-        verbose_name=_('Сообщение')
+        related_name="delivery_attempts",
+        verbose_name=_("Сообщение"),
     )
 
     user_channel = models.ForeignKey(
-        'UserNotificationChannel',
+        "UserNotificationChannel",
         on_delete=models.CASCADE,
-        verbose_name=_('Канал пользователя'),
-        help_text=_('Через какой именно канал и на какой адрес/ID пытаемся отправить.')
+        verbose_name=_("Канал пользователя"),
+        help_text=_("Через какой именно канал и на какой адрес/ID пытаемся отправить."),
     )
 
     status = models.CharField(
-        _('Статус'),
+        _("Статус"),
         max_length=20,
         choices=Status.choices,
         default=Status.PENDING,
-        db_index=True
+        db_index=True,
     )
 
     error_message = models.TextField(
-        _('Сообщение об ошибке'),
+        _("Сообщение об ошибке"),
         blank=True,
-        help_text=_('Если статус "Ошибка" — здесь причина.')
+        help_text=_('Если статус "Ошибка" — здесь причина.'),
     )
 
     sent_at = models.DateTimeField(
-        _('Отправлено в'),
+        _("Отправлено в"),
         null=True,
         blank=True,
-        help_text=_('Когда была предпринята попытка отправки.')
+        help_text=_("Когда была предпринята попытка отправки."),
     )
 
     external_id = models.CharField(
-        _('Внешний ID'),
+        _("Внешний ID"),
         max_length=255,
         blank=True,
-        help_text=_('ID сообщения у провайдера: message_id в Telegram, sid в Twilio и т.д.')
+        help_text=_(
+            "ID сообщения у провайдера: message_id в Telegram, sid в Twilio и т.д."
+        ),
     )
 
-    created_at = models.DateTimeField(_('Создано'), auto_now_add=True)
-    updated_at = models.DateTimeField(_('Обновлено'), auto_now=True)
+    created_at = models.DateTimeField(_("Создано"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("Обновлено"), auto_now=True)
 
     class Meta:
-        verbose_name = _('Попытка доставки')
-        verbose_name_plural = _('Попытки доставки')
-        ordering = ['-created_at']
+        verbose_name = _("Попытка доставки")
+        verbose_name_plural = _("Попытки доставки")
+        ordering = ["-created_at"]
 
     def __str__(self):
-        return f'Попытка #{self.id} для {self.message} через {self.user_channel.channel.name}'
+        return f"Попытка #{self.id} для {self.message} через {self.user_channel.channel.name}"

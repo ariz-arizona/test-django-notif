@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "notifications_delivery",
     "notifications_message",
+    'djangoviz',
 ]
 
 MIDDLEWARE = [
