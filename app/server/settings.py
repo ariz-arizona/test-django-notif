@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "django_celery_results",
     "rest_framework",
     "notifications_delivery",
+    "notifications_message",
 ]
 
 MIDDLEWARE = [

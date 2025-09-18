@@ -164,3 +164,66 @@ class UserNotificationChannel(models.Model):
     def __str__(self):
         status = '✓' if self.is_active else '✗'
         return f'{self.user} — {self.channel.name}: {self.recipient} {status}'
+    
+class DeliveryAttempt(models.Model):
+    """
+    Попытка доставить сообщение через конкретный канал пользователя.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = 'pending', _('В ожидании')
+        SUCCESS = 'success', _('Успешно')
+        FAILED = 'failed', _('Ошибка')
+
+    message = models.ForeignKey(
+        'notifications_message.Message',
+        on_delete=models.CASCADE,
+        related_name='delivery_attempts',
+        verbose_name=_('Сообщение')
+    )
+
+    user_channel = models.ForeignKey(
+        'UserNotificationChannel',
+        on_delete=models.CASCADE,
+        verbose_name=_('Канал пользователя'),
+        help_text=_('Через какой именно канал и на какой адрес/ID пытаемся отправить.')
+    )
+
+    status = models.CharField(
+        _('Статус'),
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True
+    )
+
+    error_message = models.TextField(
+        _('Сообщение об ошибке'),
+        blank=True,
+        help_text=_('Если статус "Ошибка" — здесь причина.')
+    )
+
+    sent_at = models.DateTimeField(
+        _('Отправлено в'),
+        null=True,
+        blank=True,
+        help_text=_('Когда была предпринята попытка отправки.')
+    )
+
+    external_id = models.CharField(
+        _('Внешний ID'),
+        max_length=255,
+        blank=True,
+        help_text=_('ID сообщения у провайдера: message_id в Telegram, sid в Twilio и т.д.')
+    )
+
+    created_at = models.DateTimeField(_('Создано'), auto_now_add=True)
+    updated_at = models.DateTimeField(_('Обновлено'), auto_now=True)
+
+    class Meta:
+        verbose_name = _('Попытка доставки')
+        verbose_name_plural = _('Попытки доставки')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Попытка #{self.id} для {self.message} через {self.user_channel.channel.name}'
