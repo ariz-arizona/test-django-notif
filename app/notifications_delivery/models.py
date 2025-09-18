@@ -1,0 +1,166 @@
+from django.db import models
+from django.contrib.auth import get_user_model
+from django.utils.translation import gettext_lazy as _
+
+class NotificationChannel(models.Model):
+    """
+    Типы каналов уведомлений: email, sms, telegram и т.д.
+    Это справочник — меняется редко.
+    """
+
+    class ChannelType(models.TextChoices):
+        EMAIL = 'email', _('Email')
+        SMS = 'sms', _('SMS')
+        TELEGRAM = 'telegram', _('Telegram')
+
+    type = models.CharField(
+        _('Тип канала'),
+        max_length=20,
+        choices=ChannelType.choices,
+        unique=True,
+        help_text=_('Уникальный системный идентификатор канала, например: "email", "sms".')
+    )
+
+    name = models.CharField(
+        _('Название канала'),
+        max_length=100,
+        help_text=_('Человекочитаемое название, например: "Электронная почта".')
+    )
+
+    is_active = models.BooleanField(
+        _('Активен'),
+        default=True,
+        help_text=_('Если выключено — канал нельзя использовать даже если у пользователя он активен.')
+    )
+
+    created_at = models.DateTimeField(_('Создан'), auto_now_add=True)
+    updated_at = models.DateTimeField(_('Обновлён'), auto_now=True)
+
+    class Meta:
+        verbose_name = _('Канал уведомлений')
+        verbose_name_plural = _('Каналы уведомлений')
+        ordering = ['type']
+
+    def __str__(self):
+        return f'{self.name} ({self.type})'
+    
+    
+class ChannelConfig(models.Model):
+    """
+    Конфигурация подключения к внешнему провайдеру для конкретного типа канала.
+    Например: SendGrid для email, Twilio для SMS, Bot Token для Telegram.
+    """
+
+    channel = models.ForeignKey(
+        NotificationChannel,
+        on_delete=models.CASCADE,
+        verbose_name=_('Канал'),
+        related_name='configs',
+        help_text=_('Тип канала, для которого применяется эта конфигурация.')
+    )
+
+    name = models.CharField(
+        _('Название конфигурации'),
+        max_length=100,
+        help_text=_('Например: "SendGrid Production", "Twilio Fallback", "Мой Telegram-бот"')
+    )
+
+    config = models.JSONField(
+        _('Конфигурация'),
+        default=dict,
+        help_text=_(
+            'JSON-объект с настройками для провайдера. Например: '
+            '{"api_key": "sk-...", "from_email": "noreply@example.com"} '
+            'или {"bot_token": "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"}'
+        )
+    )
+
+    is_active = models.BooleanField(
+        _('Активен'),
+        default=True,
+        help_text=_('Только один активный конфиг разрешён на тип канала. Используется для отправки.')
+    )
+
+    created_at = models.DateTimeField(_('Создан'), auto_now_add=True)
+    updated_at = models.DateTimeField(_('Обновлён'), auto_now=True)
+
+    class Meta:
+        verbose_name = _('Конфигурация канала')
+        verbose_name_plural = _('Конфигурации каналов')
+        ordering = ['channel', 'name']
+
+        # 🔥 Главное ограничение: только один is_active=True на channel
+        constraints = [
+            models.UniqueConstraint(
+                fields=['channel'],
+                condition=models.Q(is_active=True),
+                name='unique_active_config_per_channel',
+                violation_error_message=_(
+                    'Для этого типа канала уже есть активная конфигурация. '
+                    'Сначала деактивируйте её, если хотите активировать другую.'
+                )
+            )
+        ]
+
+    def __str__(self):
+        status = '✓ Активен' if self.is_active else '✗ Неактивен'
+        return f'{self.name} ({self.channel.name}) — {status}'
+    
+class UserNotificationChannel(models.Model):
+    """
+    Конкретный способ получения уведомлений для пользователя.
+    Например: user1 → email → user1@example.com (активен)
+    """
+
+    user = models.ForeignKey(
+        get_user_model(),
+        on_delete=models.CASCADE,
+        verbose_name=_('Пользователь'),
+        related_name='notification_channels'
+    )
+
+    channel = models.ForeignKey(
+        NotificationChannel,
+        on_delete=models.CASCADE,
+        verbose_name=_('Тип канала'),
+        related_name='user_channels'
+    )
+
+    is_active = models.BooleanField(
+        _('Активен'),
+        default=True,
+        help_text=_('Можно ли использовать этот канал для отправки уведомлений этому пользователю.')
+    )
+
+    recipient = models.CharField(
+        _('Получатель'),
+        max_length=255,
+        help_text=_(
+            'Адрес доставки: email, телефон (+79991234567), telegram_id (123456789) — зависит от типа канала.'
+        )
+    )
+
+    created_at = models.DateTimeField(_('Создан'), auto_now_add=True)
+    updated_at = models.DateTimeField(_('Обновлён'), auto_now=True)
+
+    class Meta:
+        verbose_name = _('Канал пользователя')
+        verbose_name_plural = _('Каналы пользователей')
+        ordering = ['user', 'channel']
+
+        # 🔥 Ограничение: только один активный канал на тип для пользователя
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'channel'],
+                condition=models.Q(is_active=True),
+                name='unique_active_user_channel',
+                violation_error_message=_(
+                    'У пользователя уже есть активный канал этого типа. '
+                    'Сначала деактивируйте его, если хотите добавить новый.'
+                )
+            )
+        ]
+
+    def __str__(self):
+        status = '✓' if self.is_active else '✗'
+        return f'{self.user} — {self.channel.name}: {self.recipient} {status}'
