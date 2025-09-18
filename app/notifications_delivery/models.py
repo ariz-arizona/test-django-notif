@@ -115,6 +115,24 @@ class ChannelConfig(models.Model):
         status = "✓ Активен" if self.is_active else "✗ Неактивен"
         return f"{self.name} ({self.channel.name}) — {status}"
 
+    @classmethod
+    def get_active_config(cls, channel_type):
+        """Безопасный — возвращает None, если не найден."""
+        try:
+            channel = NotificationChannel.objects.get(type=channel_type)
+            config = cls.objects.get(channel=channel, is_active=True)
+            return config.config
+        except (NotificationChannel.DoesNotExist, cls.DoesNotExist):
+            return None
+
+    @classmethod
+    def get_active_config_or_raise(cls, channel_type):
+        """Строгий — бросает исключение, если не найден."""
+        config = cls.get_active_config(channel_type)
+        if config is None:
+            raise Exception(f"Активная конфигурация для канала '{channel_type}' не найдена")
+        return config
+
 
 class UserNotificationChannel(models.Model):
     """
@@ -290,6 +308,10 @@ class DeliveryStrategy(models.Model):
 
     def __str__(self):
         return self.name
+    
+    @classmethod
+    def get_default(cls):
+        return cls.objects.filter(is_default=True).first()
 
 
 class DeliveryStep(models.Model):
