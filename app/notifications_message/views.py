@@ -2,11 +2,11 @@
 import json
 from django.contrib.auth import get_user_model
 
-from rest_framework import status
-from rest_framework.views import APIView
+from rest_framework import status, viewsets, serializers
 from rest_framework.response import Response
 
 from server.logger import logger
+from notifications_delivery.tasks import deliver_message_task
 
 from .models import Message
 from .serializers import MessageCreateSerializer
@@ -15,51 +15,71 @@ from .services.render_message import render_message_from_template
 User = get_user_model()
 
 
-class MessageCreateView(APIView):
+class MessageViewSet(viewsets.ModelViewSet):
     """
-    Создание сообщения на основе шаблона.
-    DRF автоматически использует serializer_class для валидации.
+    ViewSet для управления сообщениями.
+    - POST   /api/messages/ — создать сообщение → запускает доставку.
+    - GET    /api/messages/ — список сообщений.
+    - GET    /api/messages/{id}/ — детали сообщения (опционально).
     """
+    queryset = Message.objects.select_related('user', 'template').order_by('-created_at')
+    serializer_class = MessageCreateSerializer
+    
+    def perform_create(self, serializer):
+        """
+        Переопределяем, чтобы:
+        1. Подготовить контекст (вставить username, если не передан).
+        2. Применить рендеринг шаблона ДО сохранения.
+        3. Сохранить объект.
+        4. Запустить Celery-задачу.
+        """
+        # Получаем validated_data
+        context = serializer.validated_data.get("context") or {}
 
-    serializer_class = MessageCreateSerializer  # ← DRF подхватит это!
-
-    def post(self, request, *args, **kwargs):
-        # DRF не вызывает автоматически is_valid() в APIView — делаем вручную
-        serializer = self.serializer_class(data=request.data)
-
-        if not serializer.is_valid():
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-        context = serializer.validated_data.get("context", {})
-        if context is None:
-            context = {}
+        # Подставляем username, если не передан
         if "username" not in context:
-            user_id = request.data.get("user_id")
-            try:
-                user = User.objects.get(id=user_id)
-                context["username"] = user.username
-            except User.DoesNotExist:
-                logger.info("username не найден")
-                
-        serializer.validated_data['context'] = context
-                
-        # Создаём logger,info(serializer.validated_dataбъект без сохранения
+            user_id = self.request.data.get("user_id")
+            if user_id:
+                try:
+                    user = User.objects.get(id=user_id)
+                    context["username"] = user.username
+                except User.DoesNotExist:
+                    logger.warning(f"Пользователь с id={user_id} не найден для подстановки username")
+
+        serializer.validated_data["context"] = context
+
+        # Создаём объект, но пока не сохраняем в БД
         message = Message(**serializer.validated_data)
-        # Применяем бизнес-логику через сервис
+
+        # Рендерим шаблон
         try:
             render_message_from_template(message)
         except ValueError as e:
-            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            raise serializers.ValidationError({"error": str(e)})
         except Exception as e:
-            return Response(
-                {"error": f"Ошибка рендеринга: {str(e)}"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            )
+            logger.error(f"Ошибка рендеринга шаблона: {e}")
+            raise serializers.ValidationError({"error": f"Ошибка рендеринга: {str(e)}"})
 
-        # Сохраняем
+        # Сохраняем объект
         message.save()
 
-        # Возвращаем ответ
+        # Запускаем асинхронную доставку
+        deliver_message_task.delay(message.id)
+        logger.info(f"Создано сообщение #{message.id}, задача доставки запущена.")
+
+        # Подменяем сериализованный объект — теперь с id и всеми полями
+        serializer.instance = message
+
+    def create(self, request, *args, **kwargs):
+        """
+        Переопределяем create, чтобы вернуть красивый ответ с id и статусом.
+        """
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+
+        # Формируем ответ вручную, как в APIView
+        message = serializer.instance
         return Response(
             {
                 "id": message.id,
@@ -72,3 +92,17 @@ class MessageCreateView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+    def list(self, request, *args, **kwargs):
+        """
+        GET /api/messages/ — список сообщений.
+        Можно расширить с пагинацией, фильтрами и т.д.
+        """
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)

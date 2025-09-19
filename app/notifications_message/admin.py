@@ -1,6 +1,9 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from django.utils.html import format_html
+
+from notifications_delivery.admin import DeliveryAttemptInline
+
 from .models import MessageTemplate, Message
 
 
@@ -58,7 +61,7 @@ class MessageTemplateAdmin(admin.ModelAdmin):
         return obj.get_channel_type_display()
     channel_type_display.short_description = _('Тип канала')
     channel_type_display.admin_order_field = 'channel_type'
-    
+
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
     list_display = [
@@ -79,7 +82,7 @@ class MessageAdmin(admin.ModelAdmin):
     ]
 
     ordering = ['-created_at']
-    list_per_page = 25
+    inlines = [DeliveryAttemptInline]
 
     # =============
     # DISPLAY METHODS

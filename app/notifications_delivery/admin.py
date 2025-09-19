@@ -148,3 +148,35 @@ class DeliveryStrategyAdmin(admin.ModelAdmin):
     search_fields = ['name']
     inlines = [DeliveryStepInline]
     readonly_fields = ['created_at', 'updated_at']
+    
+class DeliveryAttemptInline(admin.StackedInline):
+    model = DeliveryAttempt
+    extra = 0  # не показывать пустые формы для добавления
+    can_delete = False  # запретить удаление
+    show_change_link = True  # можно перейти на отдельную страницу объекта (опционально)
+
+    # Поля, которые будут отображаться как readonly
+    readonly_fields = [
+        'user_channel',
+        'status',
+        'error_message',
+        'sent_at',
+        'external_id',
+        'created_at',
+        'updated_at',
+    ]
+
+    # Скрыть поля, которые не нужны для отображения вообще
+    fields = readonly_fields  # ← только эти поля будут видны
+
+    # Запретить добавление новых записей через инлайн
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    # Запретить редактирование
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    # Опционально: кастомный заголовок
+    verbose_name = "Попытка доставки"
+    verbose_name_plural = "Попытки доставки"

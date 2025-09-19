@@ -25,4 +25,4 @@ class MessageCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Message
         fields = ['user_id', 'template_id', 'context', 'delivery_strategy']
-        # delivery_strategy — опционально, если используется
+        read_only_fields = ['status', 'created_at', 'updated_at', 'subject', 'body']

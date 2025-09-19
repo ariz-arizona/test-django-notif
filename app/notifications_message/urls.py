@@ -1,10 +1,10 @@
-from django.urls import path
-from .views import MessageCreateView
+from django.urls import path, include
+from rest_framework.routers import DefaultRouter
+from .views import MessageViewSet
+
+router = DefaultRouter()
+router.register(r'messages', MessageViewSet, basename='message')
 
 urlpatterns = [
-    path(
-        'create/',
-        MessageCreateView.as_view(),
-        name='message-create'
-    ),
+    path('', include(router.urls)),
 ]
