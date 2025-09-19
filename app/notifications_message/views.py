@@ -9,7 +9,7 @@ from server.logger import logger
 from notifications_delivery.tasks import deliver_message_task
 
 from .models import Message
-from .serializers import MessageCreateSerializer
+from .serializers import MessageCreateSerializer, MessageReadSerializer
 from .services.render_message import render_message_from_template
 
 User = get_user_model()
@@ -24,6 +24,11 @@ class MessageViewSet(viewsets.ModelViewSet):
     """
     queryset = Message.objects.select_related('user', 'template').order_by('-created_at')
     serializer_class = MessageCreateSerializer
+    
+    def get_serializer_class(self):
+        if self.action in ['list', 'retrieve']:
+            return MessageReadSerializer
+        return MessageCreateSerializer
     
     def perform_create(self, serializer):
         """

@@ -8,7 +8,7 @@ from .models import (
     UserNotificationChannel,
     DeliveryAttempt,
     DeliveryStrategy,
-    DeliveryStep
+    DeliveryStep,
 )
 
 
@@ -39,6 +39,8 @@ class ChannelConfigAdmin(admin.ModelAdmin):
     list_display = ["name", "channel", "is_active", "created_at"]
 
     list_filter = ["channel", "is_active", "created_at"]
+
+    list_editable = ["is_active"]
 
     search_fields = [
         "name",
@@ -135,20 +137,22 @@ class DeliveryAttemptAdmin(admin.ModelAdmin):
 
     status_badge.short_description = "Статус"
 
+
 class DeliveryStepInline(admin.TabularInline):
     model = DeliveryStep
     extra = 1
-    ordering = ['order']
+    ordering = ["order"]
 
 
 @admin.register(DeliveryStrategy)
 class DeliveryStrategyAdmin(admin.ModelAdmin):
-    list_display = ['name', 'is_default', 'created_at']
-    list_filter = ['is_default']
-    search_fields = ['name']
+    list_display = ["name", "is_default", "created_at"]
+    list_filter = ["is_default"]
+    search_fields = ["name"]
     inlines = [DeliveryStepInline]
-    readonly_fields = ['created_at', 'updated_at']
-    
+    readonly_fields = ["created_at", "updated_at"]
+
+
 class DeliveryAttemptInline(admin.StackedInline):
     model = DeliveryAttempt
     extra = 0  # не показывать пустые формы для добавления
@@ -157,13 +161,13 @@ class DeliveryAttemptInline(admin.StackedInline):
 
     # Поля, которые будут отображаться как readonly
     readonly_fields = [
-        'user_channel',
-        'status',
-        'error_message',
-        'sent_at',
-        'external_id',
-        'created_at',
-        'updated_at',
+        "user_channel",
+        "status",
+        "error_message",
+        "sent_at",
+        "external_id",
+        "created_at",
+        "updated_at",
     ]
 
     # Скрыть поля, которые не нужны для отображения вообще

@@ -31,12 +31,12 @@ SECRET_KEY = "django-insecure-)gppo7hmsp=-pr=ut3a!db836tygbe3omhwz4nlv1)q_ceq&lh
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-HOST_RAW = os.environ.get("HOST", 'localhost')
+HOST_RAW = os.environ.get("HOST", "localhost")
 
 if not HOST_RAW.startswith(("http://", "https://")):
     HOST_RAW = "http://" + HOST_RAW
-    
-HOST_CLEAR = urlparse(HOST_RAW).netloc.split(':')[0]
+
+HOST_CLEAR = urlparse(HOST_RAW).netloc.split(":")[0]
 
 ALLOWED_HOSTS = [HOST_CLEAR]
 
@@ -61,7 +61,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "notifications_delivery",
     "notifications_message",
-    'djangoviz',
+    "djangoviz",
 ]
 
 MIDDLEWARE = [
@@ -116,7 +116,11 @@ DATABASES = {
 }
 CELERY_TASK_ALWAYS_EAGER = False  # чтобы задачи не выполнялись синхронно
 CELERY_TASK_EAGER_PROPAGATES = True
-CELERY_BROKER_URL = f'redis://{os.getenv("REDIS_HOST")}:{os.getenv("REDIS_PORT")}/0'
+CELERY_BROKER_URL = (
+    "redis://"
+    f'{os.getenv("REDIS_HOST", "redis")}:{os.getenv("REDIS_PORT", "6379")}'
+    "/0"
+)
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_TIMEZONE = "UTC"

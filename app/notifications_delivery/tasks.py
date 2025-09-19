@@ -4,7 +4,7 @@ from server.logger import logger
 from .services.delivery_manager import DeliveryManager  
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(bind=True)
 def deliver_message_task(self, message_id):
     """
     Асинхронная задача Celery для доставки сообщения.
