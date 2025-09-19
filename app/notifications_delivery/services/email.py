@@ -16,6 +16,11 @@ class EmailService:
 
         from_email = config.get("from_email") or "noreply@example.com"
 
+        status = config.get("status")
+        if status and status == "error":
+            logger.info(f"Отклонено по данным конфига")
+            return False
+
         logger.info(
             f"📧 Отправлено письмо на {to_email} (From: {from_email}) — "
             f"Тема: {message.subject[:50]}... — Тело: {message.body[:100]}..."

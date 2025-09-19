@@ -13,6 +13,11 @@ class SMSService:
         config = ChannelConfig.get_active_config_or_raise(
             NotificationChannel.ChannelType.SMS
         )
+        
+        status = config.get("status")
+        if status and status == "error":
+            logger.info(f"Отклонено по данным конфига")
+            return False
 
         logger.info(
             f"📱 Отправлено SMS на {to_phone}: {message.body[:50]}..."
